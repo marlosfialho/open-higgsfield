@@ -12,8 +12,8 @@ import {
   encodeCredentials,
   parseCredentialInput,
 } from "./credentials";
-import { createPlatformClient } from "./platform";
-import type { StatusResult } from "./platform";
+import { PlatformError, createPlatformClient } from "./platform";
+import type { QueuedGeneration, StatusResult } from "./platform";
 import { toPlatform } from "./to-platform";
 
 export async function savePlatformCredentials(data: unknown) {
@@ -31,14 +31,38 @@ export async function hasPlatformCredentials() {
   return (await readStoredCredentials()) !== null;
 }
 
-export async function submitGeneration(plane: GenerationPlane) {
-  const model = getModel(plane.model);
-  const parsed: GenerationPlane = {
-    ...plane,
-    settings: parseSettings(model, plane.settings),
-  };
-  const { path, body } = toPlatform(parsed);
-  return createPlatformClient(await readCredentials()).submit(path, body);
+export type SubmitResult =
+  | { ok: true; queued: QueuedGeneration }
+  | { ok: false; error: string };
+
+/** Errors come back as values: Next strips the message from anything a server
+    action throws in production, which would leave the studio showing a bare
+    React error #441 instead of the platform's reason (bad key, no credits…). */
+export async function submitGeneration(plane: GenerationPlane): Promise<SubmitResult> {
+  try {
+    const model = getModel(plane.model);
+    const parsed: GenerationPlane = {
+      ...plane,
+      settings: parseSettings(model, plane.settings),
+    };
+    const { path, body } = toPlatform(parsed);
+    const queued = await createPlatformClient(await readCredentials()).submit(path, body);
+    return { ok: true, queued };
+  } catch (caught) {
+    console.error("[generate] submit failed", caught);
+    return { ok: false, error: describeFailure(caught) };
+  }
+}
+
+function describeFailure(caught: unknown): string {
+  if (caught instanceof PlatformError) {
+    if (caught.status === 401) return `Invalid API key (401): ${caught.message}`;
+    if (caught.status === 402 || caught.status === 403) {
+      return `Not enough balance or access denied (${caught.status}): ${caught.message}`;
+    }
+    return `${caught.message} (${caught.status})`;
+  }
+  return caught instanceof Error ? caught.message : String(caught);
 }
 
 /** Every request in flight, answered in one round trip. Next dispatches server
