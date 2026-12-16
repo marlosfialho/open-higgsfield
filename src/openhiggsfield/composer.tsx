@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 
-import { parseSettings } from "@/generation/catalog";
+import { getModel, parseSettings } from "@/generation/catalog";
 import type { ModelEntry, Surface } from "@/generation/catalog";
 import { MAX_BATCH, useActive } from "@/generation/stores/active";
 import { useImagePrompt, useVideoPrompt } from "@/generation/stores/prompt";
@@ -11,6 +11,7 @@ import { useSettings } from "@/generation/stores/settings";
 
 import { swatchFor } from "./artwork";
 import { AssetPicker } from "./asset-picker";
+import { ChatGPTDraft } from "./chatgpt-draft";
 import { PROMPT_PLACEHOLDERS, countSetting } from "./data";
 import type { RunRecord } from "./history";
 import { ArrowUpIcon, CaretDownIcon, CloseIcon, MinusIcon, PlusIcon, WarningIcon } from "./icons";
@@ -359,6 +360,18 @@ export function Composer({
                   />
                 ))}
 
+                <ChatGPTDraft
+                  onOpen={() => setOverlay(null)}
+                  onApply={(draft) => {
+                    const target = getModel(draft.model);
+                    setModel(target.id);
+                    settings.set(target.id, draft.settings);
+                    setBatch(1);
+                    (target.surface === "image" ? imagePrompt : videoPrompt).setText(draft.prompt.text);
+                    onError(null);
+                    promptRef.current?.focus();
+                  }}
+                />
                 <BatchStepper value={batchValue} counts={counts} onChange={setBatchValue} />
               </div>
 

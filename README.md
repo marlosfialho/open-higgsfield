@@ -1,5 +1,7 @@
 # OpenHiggsfield AI — Open-Source Alternative to Higgsfield AI
 
+[Guia em português para importar rascunhos do ChatGPT](docs/chatgpt.md)
+
 > **The free, open-source alternative to Higgsfield AI.** Generate images and
 > videos with 38 models from one prompt bar — no closed ecosystem, no studio
 > subscription.
